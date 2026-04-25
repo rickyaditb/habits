@@ -1,13 +1,16 @@
 import contextlib
+import datetime
 import uuid
 from typing import Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import selectinload
 
 from beaverhabits.logger import logger
 
 from .db import (
+    CompletionHistoryModel,
     HabitListModel,
     User,
     UserApiTokenModel,
@@ -18,6 +21,120 @@ from .db import (
 )
 
 get_async_session_context = contextlib.asynccontextmanager(get_async_session)
+
+
+def _parse_history_rows(data: dict) -> list[dict]:
+    rows: list[dict] = []
+    for habit in data.get("habits", []):
+        habit_id = habit.get("id")
+        habit_name = habit.get("name", "")
+        if not habit_id or not habit_name:
+            continue
+
+        for record in habit.get("records", []):
+            if not record.get("done"):
+                continue
+
+            day_raw = record.get("day")
+            if not day_raw:
+                continue
+
+            try:
+                day = datetime.datetime.strptime(day_raw, "%Y-%m-%d")
+            except ValueError:
+                logger.warning(f"[CRUD] Invalid history day: {day_raw}")
+                continue
+
+            completed_at_raw = record.get("completed_at")
+            completed_at = None
+            if completed_at_raw:
+                try:
+                    completed_at = datetime.datetime.fromisoformat(completed_at_raw)
+                except ValueError:
+                    logger.warning(
+                        f"[CRUD] Invalid completed_at for habit {habit_id}: {completed_at_raw}"
+                    )
+
+            rows.append(
+                {
+                    "habit_id": str(habit_id),
+                    "habit_name": habit_name,
+                    "day": day,
+                    "completed_at": completed_at,
+                    "text": record.get("text"),
+                }
+            )
+
+    return rows
+
+
+async def rebuild_completion_history(session, user: User, data: dict) -> None:
+    await session.execute(
+        delete(CompletionHistoryModel).where(CompletionHistoryModel.user_id == user.id)
+    )
+
+    rows = _parse_history_rows(data)
+    if rows:
+        session.add_all(
+            CompletionHistoryModel(user_id=user.id, **row) for row in rows
+        )
+
+
+async def backfill_completion_history() -> int:
+    async with get_async_session_context() as session:
+        stmt = select(HabitListModel).options(selectinload(HabitListModel.user))
+        result = await session.execute(stmt)
+        habit_lists = result.scalars().all()
+
+        backfilled_count = 0
+        for habit_list in habit_lists:
+            existing_history_stmt = (
+                select(func.count())
+                .select_from(CompletionHistoryModel)
+                .where(CompletionHistoryModel.user_id == habit_list.user_id)
+            )
+            existing_history_count = (await session.execute(existing_history_stmt)).scalar_one()
+            if existing_history_count > 0:
+                continue
+
+            if not habit_list.user:
+                logger.warning(
+                    f"[CRUD] Habit list {habit_list.id} has no attached user, skipping history backfill"
+                )
+                continue
+
+            rows = _parse_history_rows(habit_list.data)
+            if not rows:
+                continue
+
+            session.add_all(
+                CompletionHistoryModel(user_id=habit_list.user_id, **row)
+                for row in rows
+            )
+            backfilled_count += 1
+
+        if backfilled_count:
+            await session.commit()
+
+        logger.info(f"[CRUD] Completion history backfilled for {backfilled_count} users")
+        return backfilled_count
+
+
+async def rebuild_user_completion_history(user: User) -> int:
+    async with get_async_session_context() as session:
+        stmt = select(HabitListModel).where(HabitListModel.user_id == user.id)
+        result = await session.execute(stmt)
+        habit_list = result.scalar_one_or_none()
+        if habit_list is None:
+            return 0
+
+        rows = _parse_history_rows(habit_list.data)
+        await rebuild_completion_history(session, user, habit_list.data)
+        await session.commit()
+        logger.info(
+            f"[CRUD] Rebuilt completion history for user {user.email}: {len(rows)} rows"
+        )
+        return len(rows)
 
 
 async def update_user_habit_list(user: User, data: dict) -> None:
@@ -33,6 +150,7 @@ async def update_user_habit_list(user: User, data: dict) -> None:
             session.add(
                 HabitListModel(data=data, user_id=user.id),
             )
+            await rebuild_completion_history(session, user, data)
             await session.commit()
             logger.info(f"[CRUD] User {user.id} habit list created")
             return
@@ -42,6 +160,7 @@ async def update_user_habit_list(user: User, data: dict) -> None:
             return
 
         habit_list.data = data
+        await rebuild_completion_history(session, user, data)
         await session.commit()
         logger.info(f"[CRUD] User {user.id} habit list updated")
 
@@ -52,6 +171,62 @@ async def get_user_habit_list(user: User) -> HabitListModel | None:
         result = await session.execute(stmt)
         logger.info(f"[CRUD] User {user.id} habit list query")
         return result.scalar()
+
+
+async def get_habit_history_page(
+    user: User,
+    habit_id: str,
+    page: int,
+    page_size: int,
+) -> tuple[list[CompletionHistoryModel], int]:
+    async with get_async_session_context() as session:
+        count_stmt = select(func.count()).select_from(CompletionHistoryModel).where(
+            CompletionHistoryModel.user_id == user.id,
+            CompletionHistoryModel.habit_id == habit_id,
+        )
+        total_count = (await session.execute(count_stmt)).scalar_one()
+
+        stmt = (
+            select(CompletionHistoryModel)
+            .where(
+                CompletionHistoryModel.user_id == user.id,
+                CompletionHistoryModel.habit_id == habit_id,
+            )
+            .order_by(
+                CompletionHistoryModel.completed_at.desc().nullslast(),
+                CompletionHistoryModel.day.desc(),
+            )
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        result = await session.execute(stmt)
+        return result.scalars().all(), total_count
+
+
+async def get_global_history_page(
+    user: User,
+    page: int,
+    page_size: int,
+) -> tuple[list[CompletionHistoryModel], int]:
+    async with get_async_session_context() as session:
+        count_stmt = select(func.count()).select_from(CompletionHistoryModel).where(
+            CompletionHistoryModel.user_id == user.id,
+        )
+        total_count = (await session.execute(count_stmt)).scalar_one()
+
+        stmt = (
+            select(CompletionHistoryModel)
+            .where(CompletionHistoryModel.user_id == user.id)
+            .order_by(
+                CompletionHistoryModel.completed_at.desc().nullslast(),
+                CompletionHistoryModel.day.desc(),
+                CompletionHistoryModel.habit_name.asc(),
+            )
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        result = await session.execute(stmt)
+        return result.scalars().all(), total_count
 
 
 async def get_user_count() -> int:

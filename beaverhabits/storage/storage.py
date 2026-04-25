@@ -189,6 +189,17 @@ class Backup(DataClassJsonMixin):
     telegram_bot_token: str | None = None
     telegram_chat_id: str | None = None
 
+@dataclass
+class PageResult[T]:
+    items: list[T]
+    total_count: int
+    page: int
+    page_size: int
+
+    @property
+    def total_pages(self) -> int:
+        return max(1, (self.total_count + self.page_size - 1) // self.page_size)
+
 
 class HabitList[H: Habit](Protocol):
 
@@ -218,6 +229,13 @@ class HabitList[H: Habit](Protocol):
     async def remove(self, item: H) -> None: ...
 
     async def get_habit_by(self, habit_id: str) -> Optional[H]: ...
+
+    def global_completed_records_page(
+        self,
+        page: int,
+        page_size: int,
+        status_list: tuple[HabitStatus, ...] | None = None,
+    ) -> PageResult[tuple[H, CheckedRecord]]: ...
 
 
 class SessionStorage[L: HabitList](Protocol):

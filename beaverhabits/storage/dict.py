@@ -10,12 +10,41 @@ from beaverhabits.storage.storage import (
     HabitFrequency,
     HabitList,
     HabitOrder,
+    PageResult,
     HabitStatus,
 )
 from beaverhabits.utils import generate_short_hash
 
 DAY_MASK = "%Y-%m-%d"
 MONTH_MASK = "%Y/%m"
+
+
+def _completed_record_sort_key(record: CheckedRecord) -> tuple[datetime.datetime, datetime.date]:
+    return (
+        record.completed_at or datetime.datetime.min.replace(tzinfo=pytz.UTC),
+        record.day,
+    )
+
+
+def _normalize_page(page: int) -> int:
+    return max(1, page)
+
+
+def _normalize_page_size(page_size: int) -> int:
+    return max(1, page_size)
+
+
+def _page_slice[T](items: list[T], page: int, page_size: int) -> PageResult[T]:
+    page = _normalize_page(page)
+    page_size = _normalize_page_size(page_size)
+    start_index = (page - 1) * page_size
+    end_index = start_index + page_size
+    return PageResult(
+        items=items[start_index:end_index],
+        total_count=len(items),
+        page=page,
+        page_size=page_size,
+    )
 
 
 @dataclass(init=False)
@@ -262,6 +291,14 @@ class DictHabit(Habit[DictRecord], DictStorage):
         }
         return DictHabit(new_data, self.habit_list)
 
+    def completed_records_page(self, page: int, page_size: int) -> PageResult[DictRecord]:
+        records = sorted(
+            (record for record in self.records if record.done),
+            key=_completed_record_sort_key,
+            reverse=True,
+        )
+        return _page_slice(records, page, page_size)
+
     def to_dict(self) -> dict:
         return self.data
 
@@ -329,6 +366,34 @@ class DictHabitList(HabitList[DictHabit], DictStorage):
         for habit in self.habits:
             if habit.id == habit_id:
                 return habit
+
+    def global_completed_records_page(
+        self,
+        page: int,
+        page_size: int,
+        status_list: tuple[HabitStatus, ...] | None = None,
+    ) -> PageResult[tuple[DictHabit, DictRecord]]:
+        statuses = status_list or (
+            HabitStatus.ACTIVE,
+            HabitStatus.ARCHIVED,
+        )
+        habits = HabitListBuilder(self).status(*statuses).build()
+        records = sorted(
+            [
+                (habit, record)
+                for habit in habits
+                for record in habit.records
+                if record.done
+            ],
+            key=lambda item: (
+                item[1].completed_at
+                or datetime.datetime.min.replace(tzinfo=pytz.UTC),
+                item[1].day,
+                item[0].name.lower(),
+            ),
+            reverse=True,
+        )
+        return _page_slice(records, page, page_size)
 
     async def add(self, name: str, tags: list | None = None) -> str:
         id = generate_short_hash(name)

@@ -112,7 +112,7 @@ async def demo_habit_history_page(habit_id: str) -> None:
     if habit is None:
         redirect("")
         return
-    history_page_ui(habit)
+    await history_page_ui(habit)
 
 
 @ui.page("/demo/completion-status")
@@ -183,14 +183,14 @@ async def gui_habit_history_page(
     habit_id: str, user: User = Depends(current_active_user)
 ) -> None:
     habit = await views.get_user_habit(user, habit_id)
-    history_page_ui(habit)
+    await history_page_ui(habit, user)
 
 
 @ui.page("/demo/history")
 async def demo_history_redirect() -> None:
     days = await dummy_days(views.get_homepage_day_columns())
     habit_list = views.get_or_create_session_habit_list(days)
-    all_history_page_ui(habit_list)
+    await all_history_page_ui(habit_list)
 
 
 @ui.page("/gui/history")
@@ -198,7 +198,7 @@ async def gui_history_redirect(
     user: User = Depends(current_active_user),
 ) -> None:
     habit_list = await views.get_user_habit_list(user)
-    all_history_page_ui(habit_list)
+    await all_history_page_ui(habit_list, user)
 
 
 @ui.page("/gui/export")

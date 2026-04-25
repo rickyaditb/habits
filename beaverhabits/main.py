@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 
 from beaverhabits.app.app import init_auth_routes
+from beaverhabits.app.crud import backfill_completion_history
 from beaverhabits.app.db import create_db_and_tables
 from beaverhabits.configs import settings
 from beaverhabits.logger import logger
@@ -33,6 +34,7 @@ async def lifespan(_: FastAPI):
 
     # Create new database and tables if they don't exist
     await create_db_and_tables()
+    await backfill_completion_history()
 
     # Start scheduler
     if settings.ENABLE_DAILY_BACKUP:

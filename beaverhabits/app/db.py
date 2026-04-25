@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import Depends
 from fastapi_users.db import SQLAlchemyBaseUserTableUUID, SQLAlchemyUserDatabase
 from fastapi_users_db_sqlalchemy.generics import GUID
-from sqlalchemy import JSON, DateTime, ForeignKey, func
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, func
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -53,6 +53,33 @@ class HabitListModel(TimestampMixin, Base):
 
     user_id = mapped_column(GUID, ForeignKey("user.id"), index=True)
     user = relationship("User", back_populates="habit_list")
+
+
+class CompletionHistoryModel(TimestampMixin, Base):
+    __tablename__ = "completion_history"
+    __table_args__ = (
+        Index(
+            "ix_completion_history_user_habit_completed_at",
+            "user_id",
+            "habit_id",
+            "completed_at",
+        ),
+        Index(
+            "ix_completion_history_user_completed_at",
+            "user_id",
+            "completed_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id = mapped_column(GUID, ForeignKey("user.id"), index=True, nullable=False)
+    habit_id: Mapped[str] = mapped_column(index=True, nullable=False)
+    habit_name: Mapped[str] = mapped_column(index=True, nullable=False)
+    day: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=False), index=True)
+    completed_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=True
+    )
+    text: Mapped[str | None] = mapped_column(nullable=True)
 
 
 class UserIdentityModel(TimestampMixin, Base):

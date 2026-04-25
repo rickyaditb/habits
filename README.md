@@ -54,10 +54,10 @@ Simply search for "Beaver Habit Tracker" in the Community Apps store!
 ```bash
 docker run -d --name beaverhabits \
   -u $(id -u):$(id -g) \
-  -e HABITS_STORAGE=USER_DISK \
+  -e HABITS_STORAGE=DATABASE \
   -v ./beaver/:/app/.user/ \
   -p 8080:8080 \
-  daya0576/beaverhabits:latest
+  ghcr.io/rickyaditb/habits:latest
 ```
 
 Or Docker Compose:
@@ -69,8 +69,8 @@ services:
     environment:
       # See the link below to find all the environment variables
       # https://github.com/daya0576/beaverhabits/wiki/Environment-variables
-      - HABITS_STORAGE=USER_DISK # DATABASE stores in a single SQLite database named habits.db. USER_DISK option saves in a local json file.
-      - TRUSTED_LOCAL_EMAIL=your@email.com # Skip authentication
+      - HABITS_STORAGE=DATABASE # DATABASE stores in a single SQLite database named habits.db under /app/.user/. USER_DISK saves habits in local json files.
+      # - TRUSTED_LOCAL_EMAIL=your@email.com # Skip authentication
       - INDEX_HABIT_DATE_COLUMNS=5 # Customize the date columns for the index page.
       - ENABLE_IOS_STANDALONE=true
     volumes:
@@ -78,8 +78,11 @@ services:
     ports:
       - 8080:8080
     restart: unless-stopped
-    image: daya0576/beaverhabits:latest
+    image: ghcr.io/rickyaditb/habits:latest
 ```
+
+By default, `DATABASE` mode uses SQLite and stores data in `/app/.user/habits.db`, which persists through the mounted volume above.
+If you are switching from an older `USER_DISK` setup, note that existing json habit files are not migrated automatically.
 
 P.S. The container starts as nobody to increase the security and make it OpenShift compatible.
 To avoid [permission issues](https://github.com/daya0576/beaverhabits/discussions/31), ensure that the UID owning the host folder aligns with the UID of the user inside the container.

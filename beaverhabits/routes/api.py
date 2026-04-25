@@ -6,8 +6,10 @@ from loguru import logger
 from pydantic import BaseModel
 
 from beaverhabits import views
+from beaverhabits.app import crud
+from beaverhabits.app.auth import user_get_by_email
 from beaverhabits.app.db import User
-from beaverhabits.app.dependencies import current_active_user
+from beaverhabits.app.dependencies import current_active_user, current_admin_user
 from beaverhabits.core.completions import CStatus, get_habit_date_completion
 from beaverhabits.storage.storage import (
     Habit,
@@ -222,6 +224,27 @@ def format_json_response(habit: Habit) -> dict:
         "period": habit.period,
         "tags": habit.tags,
     }
+
+
+@api_router.post("/admin/history/backfill", tags=["admin"])
+async def post_history_backfill(
+    email: str | None = Query(default=None),
+    _: User = Depends(current_admin_user),
+):
+    if email:
+        target_user = await user_get_by_email(email)
+        if target_user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        row_count = await crud.rebuild_user_completion_history(target_user)
+        return {
+            "mode": "single-user",
+            "email": email,
+            "rows_rebuilt": row_count,
+        }
+
+    backfilled_count = await crud.backfill_completion_history()
+    return {"mode": "missing-only", "users_backfilled": backfilled_count}
 
 
 def init_api_routes(app: FastAPI) -> None:
