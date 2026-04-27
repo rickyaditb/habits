@@ -1,6 +1,7 @@
 import asyncio
 import gc
 import platform
+import time
 import tracemalloc
 
 import nicegui
@@ -8,6 +9,8 @@ import psutil
 from fastapi import APIRouter, FastAPI, HTTPException, status
 from fastapi.responses import Response
 from psutil._common import bytes2human
+
+from beaverhabits.configs import settings
 
 try:
     from beaverhabits.version import IDENTITY
@@ -22,6 +25,7 @@ except ImportError:
 # fmt: on
 
 router = APIRouter()
+_metrics_cache: tuple[float, str] | None = None
 
 
 @router.get(
@@ -59,17 +63,27 @@ object_count {object_count}
 
 @router.get("/metrics", tags=["metrics"])
 def exporter():
+    global _metrics_cache
+
+    now = time.monotonic()
+    if _metrics_cache is not None:
+        cached_at, cached_text = _metrics_cache
+        if now - cached_at < settings.METRICS_CACHE_SECONDS:
+            return Response(content=cached_text, media_type="text/plain")
+
     # Memory heap and stats
     process = psutil.Process()
     memory_info = process.memory_info()
     ram = psutil.virtual_memory()
+    object_count = len(gc.get_objects()) if settings.METRICS_INCLUDE_OBJECT_COUNT else 0
     text = METRICS_TEMPLATE.format(
         rss=memory_info.rss,  # non-swapped physical memory a process has used
         mem_total=ram.total,  # total physical memory
         mem_available=ram.available,  # available memory
         uncollectable_count=len(gc.garbage),  # number of uncollectable objects
-        object_count=len(gc.get_objects()),
+        object_count=object_count,
     )
+    _metrics_cache = (now, text)
 
     return Response(content=text, media_type="text/plain")
 

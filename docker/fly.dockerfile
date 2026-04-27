@@ -43,7 +43,7 @@ RUN chmod -R g+w /app && \
     chown -R nobody /app
 USER nobody
 
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+HEALTHCHECK --interval=5m --timeout=3s --start-period=30s --retries=3 \
     CMD python healthcheck.py
 
 CMD ["sh", "start.sh", "prd"]

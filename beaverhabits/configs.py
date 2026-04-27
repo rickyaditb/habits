@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     GUI_MOUNT_PATH: str = "/gui"
     DEMO_MOUNT_PATH: str = "/demo"
     DARK_MODE: bool | None = None
+    ACCESS_LOG: bool = False
+    METRICS_CACHE_SECONDS: float = 15.0
+    METRICS_INCLUDE_OBJECT_COUNT: bool = False
 
     # Storage
     HABITS_STORAGE: StorageType = StorageType.USER_DATABASE
