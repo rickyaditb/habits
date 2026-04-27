@@ -145,7 +145,7 @@ def why_user_love():
             # ui.label(f'> "{comment}"')
             ui.markdown(f"> {comment}")
 
-        ui.markdown(f"> ...")
+        ui.markdown("> ...")
 
 
 def footer():

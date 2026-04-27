@@ -5,7 +5,7 @@ import os
 from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Optional, Self
+from typing import Callable, Optional
 
 from dateutil.relativedelta import relativedelta
 from nicegui import app, events, ui

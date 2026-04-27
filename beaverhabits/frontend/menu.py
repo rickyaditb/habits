@@ -1,10 +1,9 @@
 import datetime
-import enum
 
 from nicegui import app, ui
 
 from beaverhabits import utils
-from beaverhabits.frontend.components import compat_card, menu_icon_item
+from beaverhabits.frontend.components import menu_icon_item
 from beaverhabits.frontend.layout import redirect
 from beaverhabits.storage.storage import HabitList, HabitOrder
 

@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from beaverhabits import views
 from beaverhabits.app import crud
@@ -60,7 +60,7 @@ async def get_habits(
 
 
 class CreateHabit(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=200)
 
 
 @api_router.post("/habits", tags=["habits"])
@@ -90,10 +90,10 @@ async def get_habit_detail(
 class UpdateHabit(BaseModel):
     class UpdateHabitPeriod(BaseModel):
         period_type: Literal["D", "W", "M", "Y"]
-        period_count: int
-        target_count: int
+        period_count: int = Field(ge=1, le=366)
+        target_count: int = Field(ge=1, le=366)
 
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=200)
     star: bool | None = None
     status: HabitStatus | None = None
     period: UpdateHabitPeriod | None = None
@@ -139,11 +139,11 @@ async def delete_habit(
 async def get_habit_completions(
     habit_id: str,
     status: str | None = None,
-    date_fmt: str = "%d-%m-%Y",
+    date_fmt: str = Query(default="%d-%m-%Y", min_length=2, max_length=32),
     date_start: str | None = None,
     date_end: str | None = None,
-    limit: int | None = 10,
-    sort="asc",
+    limit: int | None = Query(default=10, ge=1, le=1000),
+    sort: Literal["asc", "desc"] = "asc",
     user: User = Depends(current_active_user),
 ):
     # Parse date range
@@ -181,8 +181,6 @@ async def get_habit_completions(
         if any(s in stat for s in cstatus_list) and start <= day <= end
     ]
 
-    if sort not in ("asc", "desc"):
-        raise HTTPException(status_code=400, detail="Invalid sort value")
     ticked_days = sorted(ticked_days, reverse=sort == "desc")
 
     if limit:
@@ -193,9 +191,9 @@ async def get_habit_completions(
 
 class Tick(BaseModel):
     done: bool
-    date: str
-    text: str | None = None
-    date_fmt: str = "%d-%m-%Y"
+    date: str = Field(min_length=1, max_length=32)
+    text: str | None = Field(default=None, max_length=4096)
+    date_fmt: str = Field(default="%d-%m-%Y", min_length=2, max_length=32)
 
 
 @api_router.post("/habits/{habit_id}/completions", tags=["habits"])
@@ -228,7 +226,7 @@ def format_json_response(habit: Habit) -> dict:
 
 @api_router.post("/admin/history/backfill", tags=["admin"])
 async def post_history_backfill(
-    email: str | None = Query(default=None),
+    email: str | None = Query(default=None, min_length=3, max_length=320),
     _: User = Depends(current_admin_user),
 ):
     if email:

@@ -6,7 +6,6 @@ from beaverhabits.app.db import User
 from beaverhabits.frontend.components import compat_card, habit_backup_dialog
 from beaverhabits.frontend.layout import layout
 from beaverhabits.storage.storage import HabitList
-from beaverhabits.utils import send_email
 
 
 def backup_panel(habit_list: HabitList):

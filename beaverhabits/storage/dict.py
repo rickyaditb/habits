@@ -9,6 +9,7 @@ from beaverhabits.storage.storage import (
     Habit,
     HabitFrequency,
     HabitList,
+    HabitListBuilder,
     HabitOrder,
     PageResult,
     HabitStatus,

@@ -57,7 +57,7 @@ async def current_active_user(
         logger.info(f"Trusted local email: {trusted_local_email}")
         if user := await user_get_by_email(trusted_local_email):
             return user
-        logger.info(f"Trusted local email user not found. Creating user.")
+        logger.info("Trusted local email user not found. Creating user.")
         user = await views.register_user(trusted_local_email)
         return user
 

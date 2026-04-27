@@ -4,7 +4,7 @@ from uuid import UUID
 
 import jwt
 from fastapi.security import OAuth2PasswordRequestForm
-from fastapi_users import exceptions, models
+from fastapi_users import exceptions
 from fastapi_users.exceptions import UserAlreadyExists
 from fastapi_users.jwt import decode_jwt, generate_jwt
 from fastapi_users.manager import RESET_PASSWORD_TOKEN_AUDIENCE

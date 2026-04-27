@@ -1,8 +1,8 @@
 import io
 from typing import Annotated, Optional
 
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi import Depends, FastAPI, File, HTTPException, Request, status
+from fastapi.responses import RedirectResponse, StreamingResponse
 from nicegui import Client, app, ui
 
 from beaverhabits import const, views
@@ -13,13 +13,10 @@ from beaverhabits.app.crud import get_user_count
 from beaverhabits.app.db import User
 from beaverhabits.app.dependencies import (
     current_active_user,
-    current_admin_user,
     get_reset_user,
 )
 from beaverhabits.configs import settings
-from beaverhabits.frontend import paddle_page
 from beaverhabits.frontend.add_page import add_page_ui
-from beaverhabits.frontend.admin import admin_page
 from beaverhabits.frontend.components import (
     auth_card,
     auth_email,

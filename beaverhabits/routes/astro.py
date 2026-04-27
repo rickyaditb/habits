@@ -7,7 +7,6 @@ from nicegui import app, ui
 from beaverhabits import views
 from beaverhabits.app.db import User
 from beaverhabits.app.dependencies import current_admin_user
-from beaverhabits.configs import settings
 from beaverhabits.frontend import paddle_page
 from beaverhabits.frontend.admin import admin_page
 from beaverhabits.frontend.paddle_page import PRIVACY, TERMS

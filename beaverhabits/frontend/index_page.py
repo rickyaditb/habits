@@ -5,7 +5,7 @@ from nicegui import ui
 
 from beaverhabits.configs import settings
 from beaverhabits.core.completions import get_habit_date_completion
-from beaverhabits.frontend import javascript, textarea
+from beaverhabits.frontend import textarea
 from beaverhabits.frontend.components import (
     HabitCheckBox,
     IndexStreakBadge,
@@ -14,7 +14,6 @@ from beaverhabits.frontend.components import (
     get_all_tags,
     habit_name_menu,
     habits_by_tags,
-    note_tick,
     menu_icon_button,
     tag_filter_component,
 )

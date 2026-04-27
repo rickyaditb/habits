@@ -188,7 +188,7 @@ def ratelimiter(limit: int, window: int):
                 )
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=f"Rate limit exceeded. Try again later.",
+                    detail="Rate limit exceeded. Try again later.",
                 )
 
             return await func(*args, **kwargs)
@@ -338,7 +338,7 @@ def print_memory_snapshot():
     # print top 10 memory usage with traceback
     top_stats = new_snapshot.statistics("traceback")
     for stat in top_stats[:10]:
-        print(f"[DEBUG Traceback]Top memory usage:", end=" ")
+        print("[DEBUG Traceback]Top memory usage:", end=" ")
         print("%s memory blocks: %.1f KiB" % (stat.count, stat.size / 1024))
         for line in stat.traceback.format():
             print("[DEBUG Traceback]", line)

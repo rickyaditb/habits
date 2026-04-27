@@ -1,5 +1,4 @@
 import time
-from urllib.parse import urljoin
 
 import httpx
 from fastapi import Form, HTTPException

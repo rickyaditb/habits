@@ -306,6 +306,17 @@ def test_create_habit(auth_headers, client: TestClient):
     assert data["name"] == "Morning Exercise"
 
 
+def test_create_habit_rejects_empty_name(auth_headers, client: TestClient):
+    """Test that habit names cannot be empty."""
+    response = client.post(
+        "/api/v1/habits",
+        json={"name": ""},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 422
+
+
 def test_get_habit_detail(auth_headers, sample_habit, client: TestClient):
     """Test getting detailed information about a specific habit."""
     response = client.get(
@@ -355,6 +366,19 @@ def test_update_habit_period(auth_headers, sample_habit, client: TestClient):
     assert data["period"] is not None
     assert data["period"]["period_type"] == "W"
     assert data["period"]["target_count"] == 3
+
+
+def test_update_habit_period_rejects_invalid_counts(
+    auth_headers, sample_habit, client: TestClient
+):
+    """Test that period counts must be positive."""
+    response = client.put(
+        f"/api/v1/habits/{sample_habit['id']}",
+        json={"period": {"period_type": "W", "period_count": 0, "target_count": 3}},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 422
 
 
 def test_delete_habit(auth_headers, sample_habit, client: TestClient):
@@ -569,6 +593,19 @@ def test_completions_with_limit(auth_headers, sample_habit, client: TestClient):
     assert response.status_code == 200
     completions = response.json()
     assert len(completions) <= 5
+
+
+def test_completions_rejects_invalid_limit(
+    auth_headers, sample_habit, client: TestClient
+):
+    """Test that invalid completion limits are rejected before querying."""
+    response = client.get(
+        f"/api/v1/habits/{sample_habit['id']}/completions",
+        params={"limit": 0},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 422
 
 
 def test_completions_date_range_validation(

@@ -1,13 +1,12 @@
-import time
 from contextlib import contextmanager
 from typing import Callable
 
-from nicegui import background_tasks, ui
+from nicegui import ui
 
 from beaverhabits import views
 from beaverhabits.app.auth import user_logout
 from beaverhabits.configs import settings
-from beaverhabits.frontend import css, icons
+from beaverhabits.frontend import css
 from beaverhabits.frontend.components import (
     compat_card,
     habit_edit_dialog,
@@ -19,7 +18,6 @@ from beaverhabits.frontend.components import (
 )
 from beaverhabits.frontend.javascript import PREVENT_CONTEXT_MENU
 from beaverhabits.frontend.menu import add_menu, sort_menu, stats_date_pick_menu
-from beaverhabits.plan import plan
 from beaverhabits.storage.meta import (
     get_root_path,
     is_page_demo,

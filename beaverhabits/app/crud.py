@@ -23,6 +23,14 @@ from .db import (
 get_async_session_context = contextlib.asynccontextmanager(get_async_session)
 
 
+def _normalize_page(page: int) -> int:
+    return max(1, page)
+
+
+def _normalize_page_size(page_size: int) -> int:
+    return min(100, max(1, page_size))
+
+
 def _parse_history_rows(data: dict) -> list[dict]:
     rows: list[dict] = []
     for habit in data.get("habits", []):
@@ -179,6 +187,9 @@ async def get_habit_history_page(
     page: int,
     page_size: int,
 ) -> tuple[list[CompletionHistoryModel], int]:
+    page = _normalize_page(page)
+    page_size = _normalize_page_size(page_size)
+
     async with get_async_session_context() as session:
         count_stmt = select(func.count()).select_from(CompletionHistoryModel).where(
             CompletionHistoryModel.user_id == user.id,
@@ -208,6 +219,9 @@ async def get_global_history_page(
     page: int,
     page_size: int,
 ) -> tuple[list[CompletionHistoryModel], int]:
+    page = _normalize_page(page)
+    page_size = _normalize_page_size(page_size)
+
     async with get_async_session_context() as session:
         count_stmt = select(func.count()).select_from(CompletionHistoryModel).where(
             CompletionHistoryModel.user_id == user.id,
@@ -374,6 +388,7 @@ async def get_user_image(uuid: UUID, user: User) -> UserNoteImageModel | None:
             logger.info(f"[CRUD] User {user} image retrieved: {user_image.unique_id}")
         else:
             logger.warning(f"[CRUD] User {user.id} image not found: {uuid}")
+        return user_image
 
 
 async def get_user_api_token(user: User) -> str | None:
@@ -439,4 +454,3 @@ async def get_user_by_api_token(token: str) -> User | None:
             user_result = await session.execute(user_stmt)
             return user_result.scalar()
         return None
-        return user_image

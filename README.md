@@ -100,6 +100,22 @@ uv venv && uv sync
 ./start.sh dev
 ```
 
+## Database Maintenance
+
+Database schema changes are managed with Alembic:
+
+```sh
+uv run alembic upgrade head
+uv run alembic revision --autogenerate -m "describe change"
+```
+
+Maintenance tasks can be run explicitly when needed:
+
+```sh
+uv run beaverhabits-maintenance init-db
+uv run beaverhabits-maintenance backfill-history
+```
+
 # Features
 
 For a complete list of features, please visit our [Wiki page](https://github.com/daya0576/beaverhabits/wiki).

@@ -1,8 +1,10 @@
 import calendar
 import logging
 from enum import Enum
+from typing import Self
 
 import dotenv
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 logging.getLogger("niceGUI").setLevel(logging.INFO)
@@ -102,10 +104,61 @@ class Settings(BaseSettings):
     GOOGLE_ONE_TAP_ENABLED: bool = False
     GOOGLE_ONE_TAP_CALLBACK_URL: str = ""
 
-    def is_dev(self):
+    @field_validator("FIRST_DAY_OF_WEEK")
+    @classmethod
+    def validate_first_day_of_week(cls, value: int) -> int:
+        if value < calendar.MONDAY or value > calendar.SUNDAY:
+            raise ValueError("FIRST_DAY_OF_WEEK must be between 0 and 6")
+        return value
+
+    @field_validator("ALIGN_TODAY_TO_DAY_OF_WEEK")
+    @classmethod
+    def validate_align_today_to_day_of_week(cls, value: int | None) -> int | None:
+        if value is not None and (value < calendar.MONDAY or value > calendar.SUNDAY):
+            raise ValueError("ALIGN_TODAY_TO_DAY_OF_WEEK must be between 0 and 6")
+        return value
+
+    @field_validator(
+        "INDEX_HABIT_NAME_COLUMNS",
+        "INDEX_HABIT_DATE_COLUMNS",
+        "DAILY_NOTE_MAX_LENGTH",
+        "DAILY_BACKUP_INTERVAL",
+    )
+    @classmethod
+    def validate_positive_int(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("value must be greater than 0")
+        return value
+
+    @field_validator("METRICS_CACHE_SECONDS")
+    @classmethod
+    def validate_non_negative_float(cls, value: float) -> float:
+        if value < 0:
+            raise ValueError("METRICS_CACHE_SECONDS must be greater than or equal to 0")
+        return value
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> Self:
+        if not self.is_dev():
+            if self.JWT_SECRET == "SECRET":
+                raise ValueError("JWT_SECRET must be configured outside dev")
+            if self.NICEGUI_STORAGE_SECRET == "dev":
+                raise ValueError("NICEGUI_STORAGE_SECRET must be configured outside dev")
+
+        if self.REQUIRE_ADMIN_FOR_REGISTRATION and not self.ADMIN_EMAIL:
+            raise ValueError(
+                "ADMIN_EMAIL must be set when REQUIRE_ADMIN_FOR_REGISTRATION is enabled"
+            )
+
+        if self.TRUSTED_EMAIL_HEADER and not self.APP_URL and not self.is_dev():
+            raise ValueError("APP_URL must be set when TRUSTED_EMAIL_HEADER is enabled")
+
+        return self
+
+    def is_dev(self) -> bool:
         return self.ENV == "dev"
 
-    def is_trusted_env(self):
+    def is_trusted_env(self) -> str:
         return self.TRUSTED_LOCAL_EMAIL
 
 

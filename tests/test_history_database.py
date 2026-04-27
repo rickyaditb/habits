@@ -9,12 +9,14 @@ from beaverhabits.app.crud import (
     get_async_session_context,
     get_global_history_page,
     get_habit_history_page,
+    get_user_image,
     get_user_habit_list,
     rebuild_completion_history,
     rebuild_user_completion_history,
+    save_user_image,
     update_user_habit_list,
 )
-from beaverhabits.app.db import HabitListModel, engine
+from beaverhabits.app.db import HabitListModel, create_db_and_tables, engine
 from beaverhabits.views import dummy_habit_list
 
 
@@ -65,6 +67,8 @@ def _set_record_completion_times(data: dict) -> dict:
 
 @pytest.fixture
 async def history_user():
+    await create_db_and_tables()
+
     email = f"history_{uuid.uuid4()}@test.com"
     user = await user_create(email=email, password="test")
     try:
@@ -106,6 +110,17 @@ async def test_database_history_queries_are_paginated(history_user):
     assert global_total == 4
     assert len(global_rows) == 3
     assert [row.text for row in global_rows] == ["other", "third", "second"]
+
+
+async def test_database_history_pagination_bounds_are_normalized(history_user):
+    data = _set_record_completion_times(dummy_habit_list(_build_days(5)).data)
+    await update_user_habit_list(history_user, data)
+
+    rows, total = await get_global_history_page(history_user, page=0, page_size=0)
+
+    assert total == 4
+    assert len(rows) == 1
+    assert rows[0].text == "other"
 
 
 async def test_backfill_completion_history_for_existing_habit_lists(history_user):
@@ -195,3 +210,13 @@ async def test_rebuild_user_completion_history_uses_latest_habit_list(history_us
     )
     assert global_total == 1
     assert [row.text for row in global_rows] == ["manual rebuild"]
+
+
+async def test_get_user_image_returns_saved_image(history_user):
+    saved_image = await save_user_image(history_user, b"image-bytes")
+
+    image = await get_user_image(saved_image.unique_id, history_user)
+
+    assert image is not None
+    assert image.unique_id == saved_image.unique_id
+    assert image.blob == b"image-bytes"

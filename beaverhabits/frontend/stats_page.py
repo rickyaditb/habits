@@ -1,9 +1,8 @@
 import calendar
 import datetime
 
-from nicegui import app, ui
+from nicegui import ui
 
-from beaverhabits import utils
 from beaverhabits.frontend.components import (
     CalendarHeatmap,
     habit_heat_map,
