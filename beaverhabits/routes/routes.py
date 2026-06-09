@@ -403,12 +403,13 @@ def init_gui_routes(fastapi_app: FastAPI):
     app.on_connect(fetch_user_dark_mode)
     # app.on_connect(views.apply_theme_style)
 
+    dark_mode = settings.DARK_MODE if settings.DARK_MODE is not None else "auto"
     ui.run_with(
         fastapi_app,
         title=const.PAGE_TITLE,
         storage_secret=settings.NICEGUI_STORAGE_SECRET,
         favicon="statics/images/favicon.svg",
-        dark=settings.DARK_MODE,
+        dark=dark_mode,
         reconnect_timeout=10,
         # Viewport Settings for Web Applications
         # https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/UsingtheViewport/UsingtheViewport.html#//apple_ref/doc/uid/TP40006509-SW19
