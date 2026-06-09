@@ -403,7 +403,7 @@ def init_gui_routes(fastapi_app: FastAPI):
     app.on_connect(fetch_user_dark_mode)
     # app.on_connect(views.apply_theme_style)
 
-    dark_mode = settings.DARK_MODE if settings.DARK_MODE is not None else "auto"
+    dark_mode = settings.DARK_MODE if settings.DARK_MODE is not None else False
     ui.run_with(
         fastapi_app,
         title=const.PAGE_TITLE,
