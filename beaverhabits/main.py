@@ -1,13 +1,14 @@
 import asyncio
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 
 from beaverhabits.app.app import init_auth_routes
 from beaverhabits.app.crud import backfill_completion_history
 from beaverhabits.app.db import create_db_and_tables
-from beaverhabits.configs import settings
+from beaverhabits.configs import USER_DATA_FOLDER, settings
 from beaverhabits.logger import logger
 from beaverhabits.routes.api import init_api_routes
 from beaverhabits.routes.metrics import init_metrics_routes
@@ -31,6 +32,9 @@ async def lifespan(_: FastAPI):
         loop = asyncio.get_running_loop()
         loop.set_debug(True)
         loop.slow_callback_duration = 0.01
+
+    # Ensure user data directory exists
+    Path(USER_DATA_FOLDER).mkdir(parents=True, exist_ok=True)
 
     # Create new database and tables if they don't exist
     await create_db_and_tables()
