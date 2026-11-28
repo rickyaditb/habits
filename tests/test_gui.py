@@ -4,6 +4,7 @@ import uuid
 from nicegui import ui
 from nicegui.testing import User
 
+from beaverhabits.app.db import create_db_and_tables, engine
 from beaverhabits.frontend.history_page import all_history_page_ui, history_page_ui
 from beaverhabits.frontend.add_page import add_page_ui
 from beaverhabits.frontend.habit_page import habit_page_ui
@@ -96,8 +97,8 @@ async def test_habit_history_page(user) -> None:
     habit = habits.habits[0]
 
     @ui.page("/")
-    def page():
-        history_page_ui(habit)
+    async def page():
+        await history_page_ui(habit)
 
     await user.open("/")
     await user.should_see("Completion History")
@@ -111,8 +112,8 @@ async def test_global_history_page(user) -> None:
     await first_habit.tick(days[-1], True)
 
     @ui.page("/")
-    def page():
-        all_history_page_ui(habits)
+    async def page():
+        await all_history_page_ui(habits)
 
     await user.open("/")
     await user.should_see("Completion History")
@@ -127,9 +128,13 @@ async def test_settings_page(user: User) -> None:
     async def page():
         await settings_page(DummyUser())
 
-    await user.open("/")
-    await user.should_see("Settings")
-    await user.should_see("Day columns on homepage")
+    await create_db_and_tables()
+    try:
+        await user.open("/")
+        await user.should_see("Settings")
+        await user.should_see("Day columns on homepage")
+    finally:
+        await engine.dispose()
 
 
 async def test_demo_settings_page(user: User) -> None:

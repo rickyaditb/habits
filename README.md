@@ -2,7 +2,7 @@
 
 ![GitHub Release](https://img.shields.io/github/v/release/daya0576/beaverhabits)
 ![Docker Pulls](https://img.shields.io/docker/pulls/daya0576/beaverhabits)
-![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/daya0576/beaverhabits/fly.yml)
+![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/rickyaditb/habits/pr.yml)
 ![Uptime Robot ratio (30 days)](https://img.shields.io/uptimerobot/ratio/m796940918-864324d021343c6ace874b58)
 
 A self-hosted habit tracking app without "Goals"
@@ -99,6 +99,14 @@ uv venv && uv sync
 # Start the server
 ./start.sh dev
 ```
+
+Run the same Ruff and pytest checks as GitHub Actions with the command below. It works in PowerShell and Unix shells.
+
+```sh
+uv run --locked --python 3.12 --group dev --group fly python scripts/check.py
+```
+
+Use `--python 3.13` to check the other version in the PR workflow. The tests use an in-memory SQLite database.
 
 ## Database Maintenance
 

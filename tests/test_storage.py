@@ -4,10 +4,7 @@ from unittest.mock import patch
 import pytz
 
 from beaverhabits.storage.dict import DictHabit, DictHabitList
-from beaverhabits.frontend.history_page import (
-    _format_completed_at,
-    _sorted_completed_records,
-)
+from beaverhabits.frontend.history_page import _format_completed_at
 
 
 async def test_tick_stores_completed_at_timestamp():
@@ -63,7 +60,7 @@ async def test_history_is_sorted_by_check_time_not_habit_day():
     )
     habit = DictHabit(habit_list.data["habits"][0], habit_list)
 
-    records = _sorted_completed_records(habit)
+    records = habit.completed_records_page(page=1, page_size=50).items
 
     assert [record.day for record in records] == [
         datetime.date(2026, 4, 18),
