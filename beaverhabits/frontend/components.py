@@ -5,7 +5,7 @@ import os
 from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Awaitable, Callable, Optional
 
 from dateutil.relativedelta import relativedelta
 from nicegui import app, events, ui
@@ -226,12 +226,6 @@ async def note_tick(
 @ratelimiter(limit=30, window=30)
 @ratelimiter(limit=10, window=1)
 async def habit_tick(habit: Habit, day: datetime.date, value: bool):
-    # Avoid duplicate tick
-    record = habit.record_by(day)
-    if record and record.done == value:
-        return
-
-    # Transaction start
     await habit.tick(day, value)
     logger.info(f"Day {day} ticked: {value}")
 
@@ -245,6 +239,9 @@ class HabitCheckBox(ui.checkbox):
         day: datetime.date,
         refresh: Callable | None = None,
         enable_long_press_note: bool = True,
+        save_completion: Callable[
+            [Habit, datetime.date, bool, Callable[[], None] | None], Awaitable[None]
+        ] | None = None,
     ) -> None:
         self.habit = habit
         self.day = day
@@ -260,8 +257,22 @@ class HabitCheckBox(ui.checkbox):
         self.hold = asyncio.Event()
         self.moving = False
 
-        # Click Event
-        self.on("click", self._click_event)
+        if save_completion:
+            async def on_value_change(e: events.ValueChangeEventArguments):
+                refresh_after_save = (
+                    (self.habit.period and self.habit.period != EVERY_DAY)
+                    or settings.INDEX_SHOW_HABIT_STREAK
+                )
+                await save_completion(
+                    self.habit,
+                    self.day,
+                    e.value,
+                    self.row_refresh if refresh_after_save else None,
+                )
+
+            self.on_value_change(on_value_change)
+        else:
+            self.on("click", self._click_event)
 
         # Press and hold event
         # Sequence of events: https://ui.toast.com/posts/en_20220106

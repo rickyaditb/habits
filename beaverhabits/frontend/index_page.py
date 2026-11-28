@@ -18,6 +18,7 @@ from beaverhabits.frontend.components import (
     tag_filter_component,
 )
 from beaverhabits.frontend.layout import layout
+from beaverhabits.frontend.save_status import CompletionSaveStatus
 from beaverhabits.storage.meta import get_root_path
 from beaverhabits.storage.storage import (
     Habit,
@@ -80,7 +81,9 @@ def day_headers(days: list[datetime.date]):
         yield "#"
 
 
-def habit_row(habit: Habit, tag: str, days: list[datetime.date]):
+def habit_row(
+    habit: Habit, tag: str, days: list[datetime.date], save_status: CompletionSaveStatus
+):
     name = habit_name_menu(habit, index_page_ui.refresh)
     name.classes(LEFT_CLASSES)
     name.props(f'role="heading" aria-level="2" aria-label="{habit.name}"')
@@ -96,6 +99,7 @@ def habit_row(habit: Habit, tag: str, days: list[datetime.date]):
             day,
             refresh=habit_list_ui.refresh,
             enable_long_press_note=False,
+            save_completion=save_status.save,
         )
         checkbox.classes(RIGHT_CLASSES)
         # checkbox.classes("theme-icon-lazy invisible")
@@ -119,7 +123,12 @@ def habit_matches_tag_filters(habit: Habit) -> bool:
 
 
 @ui.refreshable
-def habit_list_ui(days: list[datetime.date], active_habits: List[Habit], update_filter_state=None):
+def habit_list_ui(
+    days: list[datetime.date],
+    active_habits: List[Habit],
+    save_status: CompletionSaveStatus,
+    update_filter_state=None,
+):
     # Total cloumn for each row
     columns = NAME_COLS + len(days) * DATE_COLS + COUNT_BADGE_COLS
     row_elements = []
@@ -145,7 +154,7 @@ def habit_list_ui(days: list[datetime.date], active_habits: List[Habit], update_
                 for habit in habit_list:
                     with ui.card().classes(COMPAT_CLASSES).classes("theme-card-shadow w-full") as card:
                         with grid(columns, 1):
-                            habit_row(habit, tag, days)
+                            habit_row(habit, tag, days, save_status)
                     row_elements.append((tag, habit, card))
 
                 ui.space()
@@ -158,6 +167,7 @@ def habit_list_ui(days: list[datetime.date], active_habits: List[Habit], update_
 
 @ui.refreshable
 def index_page_ui(days: list[datetime.date], habits: HabitList):
+    save_status = CompletionSaveStatus()
     active_habits = HabitListBuilder(habits).status(HabitStatus.ACTIVE).build()
     if settings.INDEX_HABIT_DATE_REVERSE:
         days = list(reversed(days))
@@ -210,6 +220,7 @@ def index_page_ui(days: list[datetime.date], habits: HabitList):
     with layout(
         habit_list=habits,
         header_actions=header_actions_ui,
+        header_center=save_status.render,
         content_width=index_content_width(days),
     ):
         tag_filters_ui()
@@ -217,7 +228,7 @@ def index_page_ui(days: list[datetime.date], habits: HabitList):
         if not active_habits:
             ui.label("List is empty.").classes("mx-auto w-80")
             return
-        habit_list_ui(days, active_habits, sync_filter_state)
+        habit_list_ui(days, active_habits, save_status, sync_filter_state)
 
     # placeholder to preload js cache (daily notes)
     textarea.Textarea("").classes("hidden").props('aria-hidden="true"')

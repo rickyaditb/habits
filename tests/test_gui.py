@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import uuid
 
@@ -7,12 +8,14 @@ from nicegui.testing import User
 from beaverhabits.app.db import create_db_and_tables, engine
 from beaverhabits.frontend.history_page import all_history_page_ui, history_page_ui
 from beaverhabits.frontend.add_page import add_page_ui
+from beaverhabits.frontend.components import HabitCheckBox
 from beaverhabits.frontend.habit_page import habit_page_ui
 from beaverhabits.frontend.index_page import index_page_ui
 from beaverhabits.frontend.order_page import order_page_ui
 from beaverhabits.frontend.settings_page import settings_page
 from beaverhabits.frontend.stats_page import stats_page_ui
 from beaverhabits import views
+from beaverhabits.storage.dict import DictHabit, DictHabitList
 from beaverhabits.views import dummy_habit_list
 
 # Test cases:
@@ -38,6 +41,76 @@ async def test_index_page(user: User) -> None:
 
     await user.open("/")
     await user.should_see("Habits")
+
+
+async def test_index_completion_save_status_retries_failed_write(user: User, monkeypatch):
+    days = dummy_days(1)
+    habits = DictHabitList({"habits": [{"id": "test", "name": "Test", "records": []}]})
+    release = asyncio.Event()
+    calls = []
+    tick = DictHabit.tick
+
+    async def controlled_tick(habit, day, done):
+        calls.append((day, done))
+        if len(calls) == 1:
+            await release.wait()
+            raise OSError("Test write failed")
+        return await tick(habit, day, done)
+
+    monkeypatch.setattr(DictHabit, "tick", controlled_tick)
+
+    @ui.page("/")
+    def page():
+        index_page_ui(days, habits)
+
+    await user.open("/")
+    user.find(HabitCheckBox).trigger("update:modelValue", True)
+    try:
+        await user.should_see(kind=ui.label, content="Saving changes")
+        await user.should_not_see(kind=ui.label, content="Changes saved")
+    finally:
+        release.set()
+
+    await user.should_see(kind=ui.label, content="Save failed. Retry saving changes")
+    user.find(marker="retry-completion-save").click()
+    await user.should_see(kind=ui.label, content="Changes saved")
+    assert calls == [(days[0], True), (days[0], True)]
+    assert habits.habits[0].record_by(days[0]).done
+
+
+async def test_index_completion_save_status_keeps_latest_toggle(user: User, monkeypatch):
+    days = dummy_days(1)
+    habits = DictHabitList({"habits": [{"id": "test", "name": "Test", "records": []}]})
+    release = asyncio.Event()
+    calls = []
+    tick = DictHabit.tick
+
+    async def controlled_tick(habit, day, done):
+        calls.append(done)
+        if len(calls) == 1:
+            await release.wait()
+            raise OSError("Test write failed")
+        return await tick(habit, day, done)
+
+    monkeypatch.setattr(DictHabit, "tick", controlled_tick)
+
+    @ui.page("/")
+    def page():
+        index_page_ui(days, habits)
+
+    await user.open("/")
+    checkbox = user.find(HabitCheckBox)
+    checkbox.trigger("update:modelValue", True)
+    try:
+        await user.should_see(kind=ui.label, content="Saving changes")
+        checkbox.trigger("update:modelValue", False)
+    finally:
+        release.set()
+
+    await user.should_see(kind=ui.label, content="Changes saved")
+    await user.should_not_see(kind=ui.button, marker="retry-completion-save")
+    assert calls == [True, False]
+    assert not habits.habits[0].record_by(days[0]).done
 
 
 async def test_add_page(user) -> None:

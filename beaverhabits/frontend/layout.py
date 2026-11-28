@@ -203,6 +203,7 @@ def layout(
     header_actions: Callable[[], None] | None = None,
     content_width: int | None = DEFAULT_CONTENT_WIDTH,
     header_width: int | None = None,
+    header_center: Callable[[], None] | None = None,
 ):
     # Standard headers
     custom_headers()
@@ -218,10 +219,16 @@ def layout(
         header_style = f"max-width: {header_max_width}px; margin-left: auto; margin-right: auto"
 
         with ui.column().classes("w-full"):
-            with ui.row().classes("w-full gap-x-1").style(header_style):
+            with ui.row().classes("relative w-full gap-x-1").style(header_style):
                 title, target = title or page_title(), get_root_path()
                 menu_header(title, target=target)
                 ui.space()
+
+                if header_center:
+                    with ui.element("div").classes(
+                        "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+                    ):
+                        header_center()
 
                 if habit:
                     edit_dialog = habit_edit_dialog(habit)

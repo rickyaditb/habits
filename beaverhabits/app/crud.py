@@ -1,6 +1,7 @@
 import contextlib
 import datetime
 import uuid
+from copy import deepcopy
 from typing import Sequence
 from uuid import UUID
 
@@ -171,6 +172,47 @@ async def update_user_habit_list(user: User, data: dict) -> None:
         await rebuild_completion_history(session, user, data)
         await session.commit()
         logger.info(f"[CRUD] User {user.id} habit list updated")
+
+
+async def update_user_habit_completion(
+    user: User,
+    habit_id: str,
+    day: str,
+    done: bool,
+    text: str | None,
+) -> dict:
+    """Apply one explicit completion to the latest list and rebuild history atomically."""
+    async with get_async_session_context() as session:
+        stmt = (
+            select(HabitListModel)
+            .where(HabitListModel.user_id == user.id)
+            .with_for_update()
+        )
+        result = await session.execute(stmt)
+        habit_list = result.scalar_one_or_none()
+        if habit_list is None:
+            raise ValueError(f"Habit list not found for user {user.email}")
+
+        data = deepcopy(habit_list.data)
+        habit = next((h for h in data.get("habits", []) if h.get("id") == habit_id), None)
+        if habit is None:
+            raise ValueError(f"Habit {habit_id} not found for user {user.email}")
+        record = next((r for r in habit.get("records", []) if r.get("day") == day), None)
+        if record is None:
+            record = {"day": day, "done": False}
+            habit.setdefault("records", []).append(record)
+        was_done = record.get("done", False)
+        record["done"] = done
+        if done and not was_done:
+            record["completed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        if text is not None:
+            record["text"] = text
+
+        if habit_list.data != data:
+            habit_list.data = data
+            await rebuild_completion_history(session, user, data)
+            await session.commit()
+        return record
 
 
 async def get_user_habit_list(user: User) -> HabitListModel | None:

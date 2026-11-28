@@ -1,5 +1,7 @@
 import datetime
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+
 import pytz
 
 from beaverhabits.logger import logger
@@ -128,13 +130,13 @@ class HabitDataCache:
 @dataclass
 class DictHabit(Habit[DictRecord], DictStorage):
 
-    def __init__(self, data: dict, habit_list: HabitList) -> None:
+    def __init__(self, data: dict, habit_list: "DictHabitList") -> None:
         self.data = data
         self._habit_list = habit_list
         self.cache = HabitDataCache(self)
 
     @property
-    def habit_list(self) -> HabitList:
+    def habit_list(self) -> "DictHabitList":
         return self._habit_list
 
     @property
@@ -243,12 +245,23 @@ class DictHabit(Habit[DictRecord], DictStorage):
     async def tick(
         self, day: datetime.date, done: bool, text: str | None = None
     ) -> CheckedRecord:
+        if self.habit_list.persist_completion:
+            return await self.habit_list.persist_completion(self, day, done, text)
+        return self._tick_in_memory(day, done, text)
+
+    def _tick_in_memory(
+        self, day: datetime.date, done: bool, text: str | None
+    ) -> DictRecord:
         now = datetime.datetime.now(pytz.UTC)
+        day_key = day.strftime(DAY_MASK)
 
-        # Find the record in the cache
-        record = self.ticked_data.get(day)
+        # Other handles of this habit can update the same underlying dictionary.
+        record_data = next(
+            (record for record in self.data["records"] if record["day"] == day_key), None
+        )
 
-        if record is not None:
+        if record_data is not None:
+            record = DictRecord(record_data)
             # Update only if necessary to avoid unnecessary writes
             new_data = {}
             if record.done != done:
@@ -262,7 +275,7 @@ class DictHabit(Habit[DictRecord], DictStorage):
 
         else:
             # Update storage once
-            data = {"day": day.strftime(DAY_MASK), "done": done}
+            data = {"day": day_key, "done": done}
             if done:
                 data["completed_at"] = now.isoformat()
             if text is not None:
@@ -272,6 +285,17 @@ class DictHabit(Habit[DictRecord], DictStorage):
         # Update the cache
         self.cache.refresh()
 
+        return self.ticked_data[day]
+
+    def _apply_saved_record(self, day: datetime.date, data: dict) -> DictRecord:
+        records = self.data["records"]
+        for index, record in enumerate(records):
+            if record["day"] == data["day"]:
+                records[index] = data
+                break
+        else:
+            records.append(data)
+        self.cache.refresh()
         return self.ticked_data[day]
 
     async def merge(self, other: "DictHabit") -> None:
@@ -317,6 +341,10 @@ class DictHabit(Habit[DictRecord], DictStorage):
 
 @dataclass
 class DictHabitList(HabitList[DictHabit], DictStorage):
+    persist_completion: Callable[
+        [DictHabit, datetime.date, bool, str | None], Awaitable[DictRecord]
+    ] | None = field(default=None, repr=False, compare=False)
+
     @property
     def habits(self) -> list[DictHabit]:
         return [DictHabit(d, self) for d in self.data["habits"]]
